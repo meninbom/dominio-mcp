@@ -1,0 +1,21 @@
+[project]
+name = "dominio-mcp"
+version = "0.1.0"
+description = "Servidor MCP somente leitura para o banco da Domínio (SQL Anywhere) via ODBC"
+readme = "README.md"
+authors = [
+    { name = "Kaua de Melo Silva", email = "meninbom@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "mcp[cli]>=2.3.0",
+    "pyodbc>=5.5.0",
+    "python-dotenv>=1.2.4",
+]
+
+[project.scripts]
+dominio-mcp = "dominio_mcp:main"
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
