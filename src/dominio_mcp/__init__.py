@@ -14,7 +14,7 @@ from .runtime import configurar, configuracao  # noqa: F401  (API pública para 
 # comando nem por arquivo temporário. Os apps chamam configurar(...) no boot; ver runtime.py.
 runtime.inicializar_ambiente()
 
-from . import acesso, catalog, db, mapa, privacy  # noqa: E402
+from . import acesso, catalog, conexoes, db, mapa, privacy  # noqa: E402
 from .guide import GUIA  # noqa: E402
 
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -197,6 +197,40 @@ def exportar_csv(sql: str, nome_arquivo: str, max_linhas: int = 50000) -> dict[s
             "colunas": r["columns"]}
 
 
+def listar_conexoes() -> dict[str, Any]:
+    """Conexões de banco cadastradas (sem senha) e qual está ativa. `env` = a do arquivo .env."""
+    return conexoes.listar()
+
+
+def nova_conexao(
+    nome: str,
+    usuario: str,
+    servidor: str = "Contabil",
+    banco: str = "Contabil",
+    host: str = "",
+    ativar: bool = True,
+) -> dict[str, Any]:
+    """Cria uma NOVA conexão com um banco da Domínio e (por padrão) passa a usá-la.
+    Antes de chamar, pergunte ao usuário: um nome para a conexão, o USUÁRIO EXTERNO do banco
+    (ex.: EXTERNO), e, se o banco for de outra máquina, o host:porta (ex.: 192.168.0.10:2638).
+    `servidor` é o nome do motor SQL Anywhere e `banco` o nome do banco (ambos normalmente 'Contabil').
+    NUNCA peça nem aceite a SENHA no chat: esta ferramenta abre uma janela no computador do usuário
+    com campo mascarado; a senha vai direto para o Cofre do Windows. Avise o usuário que a janela vai
+    abrir. A conexão é testada antes de ser salva; se falhar, nada é gravado e o erro é devolvido."""
+    return conexoes.nova(nome, usuario, servidor, banco, host, ativar=ativar)
+
+
+def usar_conexao(id: str) -> dict[str, Any]:
+    """Troca a conexão ativa pelo `id` de `listar_conexoes` ('env' volta ao arquivo .env).
+    Se a senha não estiver no Cofre, abre a janela local para digitá-la (nunca peça no chat)."""
+    return conexoes.usar(id)
+
+
+def remover_conexao(id: str) -> dict[str, Any]:
+    """Remove uma conexão cadastrada e apaga a senha dela do Cofre. Confirme com o usuário antes."""
+    return conexoes.remover(id)
+
+
 def guia_resource() -> str:
     """Guia do modelo de dados da Domínio."""
     return GUIA + "\n\n" + mapa.modulos_texto()
@@ -220,7 +254,9 @@ def _get_mcp():
             "`buscar_tabelas` com palavras-chave; para localizar um campo/coluna específico do sistema use "
             "`buscar_colunas` (com filtro opcional de `modulo`/`tabela`) e valide candidatas com "
             "`descrever_tabela` e `consultar` antes de confirmar tabela.coluna. Filtre sempre por `codi_emp` "
-            "(veja `listar_empresas`). Use `SELECT TOP n`, nunca LIMIT."
+            "(veja `listar_empresas`). Use `SELECT TOP n`, nunca LIMIT. Para conectar em outro banco, pergunte "
+            "nome da conexão, usuário externo e host (se for outra máquina) e chame `nova_conexao`: a senha é "
+            "digitada numa janela local, NUNCA no chat."
         ),
     )
     for fn in (
@@ -228,6 +264,11 @@ def _get_mcp():
         descrever_tabela, mapa_assunto, amostra, consultar, exportar_csv,
     ):
         server.tool(annotations=ro)(fn)
+    cfg_conn = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+    for fn in (listar_conexoes, nova_conexao, usar_conexao):
+        server.tool(annotations=ro if fn is listar_conexoes else cfg_conn)(fn)
+    server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False))(
+        remover_conexao)
     server.resource("dominio://guia", name="guia", mime_type="text/markdown")(guia_resource)
     _mcp_server = server
     return server
@@ -240,4 +281,8 @@ def __getattr__(name: str):
 
 
 def main() -> None:
+    import sys
+
+    if len(sys.argv) >= 3 and sys.argv[1] == "conexao-senha":
+        raise SystemExit(conexoes.senha_pelo_terminal(sys.argv[2]))
     _get_mcp().run("stdio")

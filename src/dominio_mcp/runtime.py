@@ -237,13 +237,28 @@ def aplicar_conexao_ambiente(cfg: Config | None = None) -> str:
     """Se a variável `cfg.env_conexao` apontar para um perfil != `'env'`, carrega o perfil
     (via `carregador_conexao` ou `<pasta_dados>/settings.json` + Cofre) e aplica em `os.environ`."""
     c = cfg or configuracao()
-    conn_id = (os.getenv(c.env_conexao) or "env").strip()
+    raw = os.getenv(c.env_conexao)
+    pasta_standalone: Path | None = None
+    if raw is None and c.pasta_dados is None and c.carregador_conexao is None:
+        # Uso standalone: vale a conexão ativa escolhida pelo chat (nova_conexao/usar_conexao).
+        pasta_standalone = pasta_dados_padrao(c.app_nome)
+        try:
+            data = json.loads((pasta_standalone / "settings.json").read_text(encoding="utf-8"))
+            raw = str(data.get("active_connection") or "env") if isinstance(data, dict) else None
+        except (OSError, ValueError):
+            raw = None
+    conn_id = (raw or "env").strip()
     if not conn_id or conn_id == "env":
         return "env"
 
     env_map: Mapping[str, str | None] | None = None
     changed = False
-    if c.carregador_conexao is not None:
+    if pasta_standalone is not None:
+        env_map = _carregar_perfil_pasta_dados(pasta_standalone, c.servico_cofre or "dominio-mcp", conn_id)
+        if env_map is not None:
+            _aplicar_env_map(env_map)
+            changed = True
+    elif c.carregador_conexao is not None:
         env_map = c.carregador_conexao(conn_id)
         if env_map is not None:
             _aplicar_env_map(env_map)

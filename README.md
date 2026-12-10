@@ -59,12 +59,18 @@ delas, montar dashboards, planilhas, relatórios e apresentações.
 | `guia_dominio` | Regras do dialeto SQL Anywhere, fluxo recomendado, vocabulário da Domínio e colunas já confirmadas das tabelas principais |
 | `testar_conexao` | Versão do SQL Anywhere, nome do banco e usuário conectado |
 | `listar_empresas` | Empresas cadastradas (`bethadba.geempre`), com filtro por nome ou CNPJ |
-| `buscar_tabelas` | **Ponto de partida**: acha tabelas pelo assunto (nome + descrição de tabelas e colunas, ignora acentos) |
+| `mapa_assunto` | **Ponto de partida** para assuntos conhecidos: tabelas principais, junções, armadilhas e consultas de exemplo do mapa curado |
+| `buscar_tabelas` | Acha tabelas pelo assunto (nome + descrição de tabelas e colunas, ignora acentos) |
+| `buscar_colunas` | Acha um campo específico (ex.: chave da NF-e, CFOP, data de admissão) em ~60 mil colunas |
 | `listar_tabelas` | Lista tabelas por prefixo de nome (`LIKE`), com descrição e nº aproximado de linhas |
 | `descrever_tabela` | Colunas, tipos, nulos, chave primária e **descrição de cada coluna** |
 | `amostra` | Primeiras linhas de uma tabela (opcionalmente filtrando por `codi_emp`) |
 | `consultar` | Executa **um** `SELECT`/`WITH` e devolve colunas + linhas (`truncated=true` se havia mais) |
 | `exportar_csv` | Salva o resultado de um `SELECT` em CSV (`;`, UTF-8 com BOM — abre direto no Excel) |
+| `listar_conexoes` | Conexões cadastradas (sem senha) e qual está ativa |
+| `nova_conexao` | Cria uma conexão nova pelo chat: o agente pede nome, usuário externo e host; a senha é digitada numa janela local |
+| `usar_conexao` | Troca a conexão ativa (`env` volta ao `.env`) |
+| `remover_conexao` | Remove uma conexão e apaga a senha dela do Cofre |
 
 Também há o recurso `dominio://guia` (mesmo conteúdo de `guia_dominio`) para clientes que usam *resources*.
 
@@ -129,6 +135,25 @@ notepad .env
 | `DOMINIO_CATALOG_TTL` | `3600` | Segundos que o catálogo de tabelas fica em cache para `buscar_tabelas` |
 | `DOMINIO_CATALOG_OWNER` | `bethadba` | Dono das tabelas indexadas na busca |
 | `DOMINIO_ENV_FILE` | `<projeto>\.env` | Caminho alternativo do `.env` (útil na config do cliente) |
+
+### Nova conexão pelo chat
+
+Não é preciso editar o `.env` para conectar em outro banco. Peça ao agente, por exemplo:
+*"Quero conectar no banco do cliente Norte."* O fluxo é:
+
+1. O agente pergunta **nome da conexão**, **usuário externo** (ex.: `EXTERNO`) e, se o banco estiver em
+   outra máquina, o **host:porta** (ex.: `192.168.0.10:2638`). Servidor e banco têm padrão `Contabil`.
+2. O agente chama `nova_conexao`. O servidor MCP abre **uma janela no seu computador** com campo
+   mascarado para a **senha**. A senha não passa pelo chat nem pelo modelo.
+3. A conexão é **testada antes de ser salva**. Se falhar, nada é gravado e o agente mostra o erro
+   (com a senha ocultada).
+4. Se der certo, o perfil vai para `%APPDATA%\dominio-mcp\settings.json` (sem senha), a senha vai para o
+   **Cofre do Windows** (`dominio-mcp` / `db_pwd:<id>`) e a conexão passa a ser a ativa, inclusive nas
+   próximas sessões.
+
+`listar_conexoes`, `usar_conexao` e `remover_conexao` completam o ciclo. Sem interface gráfica (ex.: servidor
+remoto), o perfil é salvo sem senha e o agente orienta rodar `dominio-mcp conexao-senha <id>` no terminal.
+Quando um app (Domínio Dashboards ou BuscAI) abre o servidor, os perfis vão para a pasta e o Cofre do app.
 
 ## 6. Descobrindo os dados de conexão da sua máquina
 
@@ -295,11 +320,12 @@ dominio-mcp/
 │   ├── db.py         # pool ODBC, validação somente leitura, execução de SELECT
 │   ├── catalog.py    # catálogo em cache + busca de tabelas e colunas
 │   ├── mapa.py       # mapa curado das tabelas (data/mapa.json)
+│   ├── conexoes.py   # nova conexão pelo chat: perfis, senha em janela local e no Cofre
 │   ├── acesso.py     # áreas liberadas para a IA e permissões do usuário do banco
 │   ├── privacy.py    # mascaramento LGPD (CPF, salário...) nas respostas para a IA
 │   └── guide.py      # guia do banco Domínio entregue ao LLM
 ├── tests/            # pytest, 100% offline (ODBC falso)
-├── pyproject.toml    # dependências: mcp, pyodbc, python-dotenv (+ extra "cofre": keyring)
+├── pyproject.toml    # dependências: mcp, pyodbc, python-dotenv, keyring
 └── uv.lock
 ```
 
@@ -313,7 +339,7 @@ dependem do pacote por tag.
 
 ```toml
 # pyproject.toml do app
-dependencies = ["dominio-mcp[cofre] @ git+https://github.com/meninbom/dominio-mcp.git@v0.2.0"]
+dependencies = ["dominio-mcp[cofre] @ git+https://github.com/meninbom/dominio-mcp.git@v0.3.0"]
 ```
 
 No boot, cada app chama `configurar` uma vez, antes de consultar o banco:

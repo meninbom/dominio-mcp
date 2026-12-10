@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (dez/2026): nova conexão pelo chat
+
+- Ferramentas `listar_conexoes`, `nova_conexao`, `usar_conexao` e `remover_conexao` (`conexoes.py`).
+- O agente pede nome, usuário externo e host; a senha é digitada numa janela local com campo mascarado
+  (processo separado, fora do canal MCP) e vai direto para o Cofre do Windows. Nunca passa pelo chat.
+- A conexão é testada antes de salvar; erros voltam com a senha ocultada.
+- Uso standalone: a conexão ativa escolhida pelo chat vale também nas próximas sessões.
+- Sem interface gráfica: `dominio-mcp conexao-senha <id>` grava a senha pelo terminal.
+- `keyring` passa a ser dependência obrigatória (o extra `cofre` continua aceito).
+- Instruções do servidor citam `mapa_assunto`, `buscar_colunas` e o fluxo de nova conexão.
+
 ## 0.2.0 (dez/2026): pacote comum dos apps
 
 - Traz a camada de dados evoluída no Domínio Dashboards e no BuscAI: pool de conexões ODBC, busca de

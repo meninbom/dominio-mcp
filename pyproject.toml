@@ -1,6 +1,6 @@
 [project]
 name = "dominio-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Servidor MCP somente leitura para o banco da Domínio (SQL Anywhere) via ODBC"
 readme = "README.md"
 authors = [
@@ -11,6 +11,7 @@ dependencies = [
     "mcp[cli]>=2.3.0",
     "pyodbc>=5.5.0",
     "python-dotenv>=1.2.4",
+    "keyring>=25.0",
 ]
 
 [project.optional-dependencies]
