@@ -25,6 +25,13 @@ _tables: set[str] | None = None
 _lock = threading.Lock()
 
 
+def reset() -> None:
+    """Esquece a lista de tabelas (troca de conexão)."""
+    global _tables
+    with _lock:
+        _tables = None
+
+
 def bloqueadas() -> set[str]:
     return {a.strip() for a in os.getenv("DOMINIO_AI_BLOCK", "").split(",") if a.strip()}
 
@@ -123,6 +130,16 @@ def permissoes() -> dict[str, Any]:
             "somente_leitura": not perigosas and n_escrita == 0}
 
 
+_ROTULOS = {"DominioDashboards": "o Domínio Dashboards", "BuscAI": "o BuscAI"}
+
+
+def _rotulo_app() -> str:
+    from . import runtime
+
+    nome = runtime.configuracao().app_nome
+    return _ROTULOS.get(nome, "o acesso à Domínio por IA (dominio-mcp, Domínio Dashboards, BuscAI)")
+
+
 def script_usuario_leitura(usuario: str, areas: list[str]) -> str:
     """SQL para o DBA criar um usuário só de leitura com SELECT apenas nas áreas escolhidas."""
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{1,30}", usuario or ""):
@@ -130,7 +147,7 @@ def script_usuario_leitura(usuario: str, areas: list[str]) -> str:
     tabelas = sorted(_todas())
     escolhidas = [t for t in tabelas if area_de(t) == "geral" or area_de(t) in areas]
     linhas = [
-        f"-- Usuário só de leitura para o Domínio Dashboards ({len(escolhidas)} tabelas: geral + {', '.join(areas) or 'nenhuma área'})",
+        f"-- Usuário só de leitura para {_rotulo_app()} ({len(escolhidas)} tabelas: geral + {', '.join(areas) or 'nenhuma área'})",
         "-- Rode como DBA no Interactive SQL (dbisql) conectado ao banco da Domínio.",
         "-- Troque a senha abaixo antes de rodar e depois cadastre o usuário em Configurações > Conexão.",
         f"CREATE USER {usuario} IDENTIFIED BY 'TROQUE_ESTA_SENHA';",

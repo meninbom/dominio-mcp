@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.2.0 (dez/2026): pacote comum dos apps
+
+- Traz a camada de dados evoluída no Domínio Dashboards e no BuscAI: pool de conexões ODBC, busca de
+  colunas no catálogo, mapa curado (`mapa.py` + `data/mapa.json`), mascaramento LGPD (`privacy.py`) e
+  áreas liberadas para a IA e checagem de permissões (`acesso.py`).
+- Novo `runtime.configurar(...)`: o app informa nome, pasta de dados, variável da conexão ativa e serviço
+  do Cofre. O pacote não importa mais nada de nenhum app (antes lia `%APPDATA%\DominioDashboards` e
+  importava `dominio_dashboards.config`).
+- `DOMINIO_DASH_CONNECTION` e `BUSCAI_CONNECTION` continuam valendo para o servidor MCP aberto pelos
+  CLIs de IA dos apps.
+- `exportar_csv` lê a pasta de exportação na hora (configurável por `configurar(export_dir=...)`).
+- `acesso.reset()` e o script de usuário só de leitura citando o app configurado.
+- Extra opcional `cofre` (`keyring`).
+- Testes offline (pytest, ODBC falso): somente leitura, privacidade/acesso, catálogo, mapa e runtime.
+
+## 0.1.0
+
+- Servidor MCP somente leitura para o banco da Domínio via ODBC.

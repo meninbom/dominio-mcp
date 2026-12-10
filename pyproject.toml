@@ -1,6 +1,6 @@
 [project]
 name = "dominio-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Servidor MCP somente leitura para o banco da Domínio (SQL Anywhere) via ODBC"
 readme = "README.md"
 authors = [
@@ -13,9 +13,21 @@ dependencies = [
     "python-dotenv>=1.2.4",
 ]
 
+[project.optional-dependencies]
+# senha das conexões no Cofre do Windows (os apps Domínio Dashboards e BuscAI já instalam)
+cofre = ["keyring>=25.0"]
+
 [project.scripts]
 dominio-mcp = "dominio_mcp:main"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

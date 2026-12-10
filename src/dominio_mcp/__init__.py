@@ -3,46 +3,20 @@
 from __future__ import annotations
 
 import csv
-import os
 import re
-import sys
-from pathlib import Path
 from typing import Any
 
-from dotenv import load_dotenv
+from . import runtime
+from .runtime import configurar, configuracao  # noqa: F401  (API pública para os apps)
 
-
-def _app_dir() -> Path:
-    appdata = os.getenv("APPDATA")
-    if appdata:
-        return Path(appdata) / "DominioDashboards"
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "DominioDashboards"
-    if sys.platform == "win32":
-        return Path.home() / "DominioDashboards"
-    xdg = os.getenv("XDG_CONFIG_HOME")
-    return (Path(xdg) if xdg else Path.home() / ".config") / "DominioDashboards"
-
-
-# .env ao lado do projeto (ou caminho em DOMINIO_ENV_FILE)
-_ROOT = Path(__file__).resolve().parents[2]
-_APP_ENV = _app_dir() / ".env"
-load_dotenv(os.getenv("DOMINIO_ENV_FILE") or (_APP_ENV if _APP_ENV.exists() else _ROOT / ".env"))
-
-# Aberto pelo app de dashboards com outra conexão escolhida: lê o perfil (e a senha, do Cofre do
-# Windows) pelo id, para a senha não passar por linha de comando nem por arquivo temporário.
-if os.getenv("DOMINIO_DASH_CONNECTION", "env") != "env":
-    try:
-        from dominio_dashboards import config as _dash_config
-
-        _dash_config.apply_connection_env()
-    except Exception:  # pragma: no cover - sem o app instalado, fica o .env
-        pass
+# Carrega o .env e, quando um app abriu este servidor com outra conexão escolhida, o perfil dela
+# (lido pelo id no settings.json do app, com a senha do Cofre): a senha não passa por linha de
+# comando nem por arquivo temporário. Os apps chamam configurar(...) no boot; ver runtime.py.
+runtime.inicializar_ambiente()
 
 from . import acesso, catalog, db, mapa, privacy  # noqa: E402
 from .guide import GUIA  # noqa: E402
 
-EXPORT_DIR = Path(os.getenv("DOMINIO_EXPORT_DIR", Path.home() / "Documents" / "dominio-exports"))
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _mcp_server: Any = None
 
@@ -212,8 +186,9 @@ def exportar_csv(sql: str, nome_arquivo: str, max_linhas: int = 50000) -> dict[s
     safe = re.sub(r"[^\w\-. ]", "_", nome_arquivo).strip() or "consulta"
     if not safe.lower().endswith(".csv"):
         safe += ".csv"
-    EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-    path = EXPORT_DIR / safe
+    pasta = runtime.resolver_export_dir()
+    pasta.mkdir(parents=True, exist_ok=True)
+    path = pasta / safe
     with path.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(r["columns"])

@@ -291,16 +291,58 @@ dominio-mcp/
 ├── src/dominio_mcp/
 │   ├── __init__.py   # servidor MCP e definição das ferramentas
 │   ├── __main__.py   # permite "python -m dominio_mcp"
-│   ├── db.py         # conexão ODBC, validação somente leitura, execução de SELECT
-│   ├── catalog.py    # catálogo em cache + busca de tabelas por nome/descrição
+│   ├── runtime.py    # configurar(...): app, pasta de dados, conexão ativa, Cofre, .env
+│   ├── db.py         # pool ODBC, validação somente leitura, execução de SELECT
+│   ├── catalog.py    # catálogo em cache + busca de tabelas e colunas
+│   ├── mapa.py       # mapa curado das tabelas (data/mapa.json)
+│   ├── acesso.py     # áreas liberadas para a IA e permissões do usuário do banco
+│   ├── privacy.py    # mascaramento LGPD (CPF, salário...) nas respostas para a IA
 │   └── guide.py      # guia do banco Domínio entregue ao LLM
-├── .env.example      # modelo de configuração (copie para .env)
-├── pyproject.toml    # dependências: mcp, pyodbc, python-dotenv
+├── tests/            # pytest, 100% offline (ODBC falso)
+├── pyproject.toml    # dependências: mcp, pyodbc, python-dotenv (+ extra "cofre": keyring)
 └── uv.lock
 ```
 
 Dependências: [`mcp`](https://github.com/modelcontextprotocol/python-sdk) 2.x (classe `MCPServer`),
 [`pyodbc`](https://github.com/mkleehammer/pyodbc), [`python-dotenv`](https://github.com/theskumar/python-dotenv).
+
+### Uso como pacote comum (Domínio Dashboards e BuscAI)
+
+Este repositório é a **fonte única** da camada de dados dos apps. Eles não copiam mais `src/dominio_mcp/`:
+dependem do pacote por tag.
+
+```toml
+# pyproject.toml do app
+dependencies = ["dominio-mcp[cofre] @ git+https://github.com/meninbom/dominio-mcp.git@v0.2.0"]
+```
+
+No boot, cada app chama `configurar` uma vez, antes de consultar o banco:
+
+```python
+import dominio_mcp
+
+dominio_mcp.configurar(
+    app_nome="BuscAI",                 # pasta em %APPDATA% (settings.json e .env do app)
+    env_conexao="BUSCAI_CONNECTION",   # variável com o id do perfil de conexão ativo
+    servico_cofre="buscai",            # serviço do Cofre do Windows com a senha (db_pwd:<id>)
+)
+```
+
+| Parâmetro | Padrão | Para quê |
+|---|---|---|
+| `app_nome` | `dominio-mcp` | Nome do app; define `pasta_dados` quando ela não é informada e o texto do script de usuário só de leitura. |
+| `pasta_dados` | `%APPDATA%\<app_nome>` | Onde ficam o `.env` e o `settings.json` (lista `connections`) do app. |
+| `env_conexao` | `DOMINIO_CONNECTION` | Variável com o id do perfil ativo (`env` = usar só o `.env`). |
+| `servico_cofre` | nenhum | Serviço do `keyring` de onde sai a senha do perfil. |
+| `env_file`, `export_dir` | `DOMINIO_ENV_FILE`, `DOMINIO_EXPORT_DIR` | `.env` explícito e pasta dos CSV do `exportar_csv`. |
+| `carregador_conexao` | nenhum | Função `(id) -> {DOMINIO_*: valor}` para o app resolver o perfil por conta própria. |
+
+O servidor MCP que os CLIs de IA abrem (`python -m dominio_mcp`) recebe só a variável da conexão. Por
+compatibilidade, `DOMINIO_DASH_CONNECTION` e `BUSCAI_CONNECTION` continuam reconhecidas: o pacote acha a
+pasta e o serviço do Cofre de cada app sozinho. Para outro app, use `DOMINIO_APP_NAME`,
+`DOMINIO_CONNECTION_ENV` e `DOMINIO_KEYRING_SERVICE`.
+
+Testes: `uv sync --group dev` e `uv run pytest -q`.
 
 ## 14. Limitações conhecidas e próximos passos
 
@@ -309,6 +351,5 @@ Dependências: [`mcp`](https://github.com/modelcontextprotocol/python-sdk) 2.x (
 - Sem relatórios padrão validados (DRE, balancete, custo da folha) — o exemplo de saldo contábil no
   guia ainda não foi validado contra dados reais.
 - Busca por palavras (não semântica): termos que não aparecem nas descrições podem exigir sinônimos.
-- Ainda não há filtro de áreas sensíveis (ex.: bloquear `fo*` ou mascarar CPF/salário).
 - Testado com SQL Anywhere 17.0.11 e a versão do banco Domínio desta instalação; nomes de colunas
   podem variar entre versões — por isso o LLM é instruído a confirmar com `descrever_tabela`.
