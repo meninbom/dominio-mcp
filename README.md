@@ -201,15 +201,22 @@ npx @modelcontextprotocol/inspector "$env:LOCALAPPDATA\dominio-mcp-venv\Scripts\
 
 ## 8. Registrando no cliente de LLM
 
-O servidor é iniciado pelo cliente com `python.exe -m dominio_mcp` (transporte **stdio**).
+O servidor é iniciado pelo cliente com `dominio-mcp.exe` (ou `python.exe -m dominio_mcp`), ambos no
+venv, usando o transporte **stdio**.
 
 ### Claude Code
 
+Use `add-json` (no PowerShell, `claude mcp add ... -e X=Y -- comando` falha: o `-e` consome os
+argumentos seguintes e o wrapper `claude.ps1` engole o `--`). O `uv sync` cria o executável
+`dominio-mcp.exe` no venv, que dispensa o `-m`:
+
 ```powershell
-claude mcp add dominio --scope user -e DOMINIO_ENV_FILE="C:\caminho\dominio-mcp\.env" -- "$env:LOCALAPPDATA\dominio-mcp-venv\Scripts\python.exe" -m dominio_mcp
+$cfg = @{ type = 'stdio'; command = "$env:LOCALAPPDATA\dominio-mcp-venv\Scripts\dominio-mcp.exe"; args = @(); env = @{ DOMINIO_ENV_FILE = "C:\caminho\dominio-mcp\.env" } } | ConvertTo-Json -Compress
+claude mcp add-json dominio $cfg --scope user
 ```
 
-Confira com `claude mcp list`.
+Confira com `claude mcp get dominio` (deve mostrar `Status: ✔ Connected`). Para remover:
+`claude mcp remove dominio -s user`.
 
 ### Claude Desktop
 
