@@ -14,12 +14,18 @@ GUIA = """
 - Texto: `||` concatena; `LIKE` não diferencia maiúsculas por padrão.
 - Quase toda tabela tem `codi_emp` (código da empresa): filtre SEMPRE por ela para não misturar empresas.
 - Prefira agregar no banco (SUM/COUNT/GROUP BY) em vez de trazer milhares de linhas.
+- NUNCA dê a um agregado o mesmo nome de uma coluna usada em outra expressão do SELECT: o SQL Anywhere
+  resolve aliases do SELECT, então `SUM(saidas) AS saidas, SUM(saidas + servicos) AS total` vira agregado
+  aninhado e dá erro -156 "Invalid expression near 'SUM'". Use nomes distintos na subconsulta (ex.: `vs`, `vv`).
 
 ## Fluxo recomendado
 1. `listar_empresas` para achar o `codi_emp`.
 2. `buscar_tabelas` com 2–4 palavras de negócio do pedido (busca no nome e na DESCRIÇÃO de
    ~5 mil tabelas e ~60 mil colunas). Se não vier o esperado, tente sinônimos (abaixo).
    `listar_tabelas` serve para buscar por prefixo de nome (ex.: 'ct%', 'fo%').
+   Quando a dúvida for sobre um **campo/coluna específico** do sistema (ex.: onde fica a chave da NF-e,
+   alíquota, CFOP, situação cadastral), use `buscar_colunas` (aceita filtro opcional de `modulo` ou `tabela`)
+   e valide a candidata com `descrever_tabela` + consulta rápida em `consultar`.
 3. `descrever_tabela` para ver colunas reais (com descrição) antes de escrever o SQL.
 4. `consultar` com agregações; `exportar_csv` quando precisar dos dados para dashboard/planilha.
 
