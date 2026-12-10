@@ -18,6 +18,9 @@ delas, montar dashboards, planilhas, relatórios e apresentações.
  Banco da Domínio (SQL Anywhere 17, dono "bethadba")
 ```
 
+> Guia visual em PDF (7 páginas): [`docs/guia/guia-dominio-mcp.pdf`](docs/guia/guia-dominio-mcp.pdf)
+> (fonte editável em [`docs/guia/guia-dominio-mcp.html`](docs/guia/guia-dominio-mcp.html)).
+
 ---
 
 ## Sumário
