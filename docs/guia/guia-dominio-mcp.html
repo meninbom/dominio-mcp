@@ -560,7 +560,7 @@
     .chat .line.sys .who { color: var(--green); }
     .chat .line.win .who { color: var(--green); }
     .chat .line.win div { padding: 2mm 3mm; border: 1px dashed var(--green); background: #fff; }
-    .code { margin: 2.5mm 0 0; padding: 3.5mm 4mm; color: #fff; background: var(--green); font: 8pt/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-all; }
+    .code { margin: 2.5mm 0 0; padding: 3.5mm 4mm; color: #fff; background: var(--green); font: 8pt/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
     .code .c { color: #9FB6CC; }
     .num-list { counter-reset: n; margin: 4mm 0 0; padding: 0; list-style: none; }
     .num-list li { position: relative; margin: 0 0 6mm; padding-left: 11mm; color: #3F4547; font-size: 9pt; }
@@ -730,8 +730,10 @@
 cd dominio-mcp
 $env:UV_PROJECT_ENVIRONMENT="$env:LOCALAPPDATA\dominio-mcp-venv"
 uv sync</div></li>
-          <li><strong>Registrar no Claude Code</strong>Depois, confira com <code>claude mcp list</code>. No Claude Desktop e no Cursor a configuração é equivalente.
-            <div class="code">claude mcp add dominio --scope user -- "$env:LOCALAPPDATA\dominio-mcp-venv\Scripts\dominio-mcp.exe"</div></li>
+          <li><strong>Registrar no Claude Code</strong>Use <code>add-json</code>: no PowerShell, a forma <code>add … --</code> falha. Confira com <code>claude mcp get dominio</code>. No Claude Desktop e no Cursor a configuração é equivalente.
+            <div class="code">$exe = "$env:LOCALAPPDATA\dominio-mcp-venv\Scripts\dominio-mcp.exe"
+$cfg = @{ type = 'stdio'; command = $exe; args = @() } | ConvertTo-Json -Compress
+claude mcp add-json dominio $cfg --scope user</div></li>
           <li><strong>Conectar</strong>Peça ao assistente uma nova conexão (página 4) ou, se preferir, preencha <code>DOMINIO_UID</code>, <code>DOMINIO_PWD</code> e <code>DOMINIO_HOST</code> num arquivo <code>.env</code>.</li>
           <li><strong>Atualizar uma instalação existente</strong>Na pasta do projeto, baixe a versão nova e reinstale. Reinicie o assistente e confira se aparecem as 15 ferramentas.
             <div class="code">git pull
