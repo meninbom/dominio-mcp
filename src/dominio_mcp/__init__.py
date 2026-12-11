@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import os
 import re
 from typing import Any
 
@@ -245,6 +246,7 @@ def _get_mcp():
     from mcp.types import ToolAnnotations
 
     ro = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+    conexoes_ok = ferramentas_de_conexao()
     server = MCPServer(
         "dominio",
         instructions=(
@@ -254,9 +256,10 @@ def _get_mcp():
             "`buscar_tabelas` com palavras-chave; para localizar um campo/coluna específico do sistema use "
             "`buscar_colunas` (com filtro opcional de `modulo`/`tabela`) e valide candidatas com "
             "`descrever_tabela` e `consultar` antes de confirmar tabela.coluna. Filtre sempre por `codi_emp` "
-            "(veja `listar_empresas`). Use `SELECT TOP n`, nunca LIMIT. Para conectar em outro banco, pergunte "
-            "nome da conexão, usuário externo e host (se for outra máquina) e chame `nova_conexao`: a senha é "
-            "digitada numa janela local, NUNCA no chat."
+            "(veja `listar_empresas`). Use `SELECT TOP n`, nunca LIMIT."
+            + (" Para conectar em outro banco, pergunte nome da conexão, usuário externo e host (se for outra "
+               "máquina) e chame `nova_conexao`: a senha é digitada numa janela local, NUNCA no chat."
+               if conexoes_ok else "")
         ),
     )
     for fn in (
@@ -264,14 +267,21 @@ def _get_mcp():
         descrever_tabela, mapa_assunto, amostra, consultar, exportar_csv,
     ):
         server.tool(annotations=ro)(fn)
-    cfg_conn = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
-    for fn in (listar_conexoes, nova_conexao, usar_conexao):
-        server.tool(annotations=ro if fn is listar_conexoes else cfg_conn)(fn)
-    server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False))(
-        remover_conexao)
+    if conexoes_ok:
+        cfg_conn = ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)
+        for fn in (listar_conexoes, nova_conexao, usar_conexao):
+            server.tool(annotations=ro if fn is listar_conexoes else cfg_conn)(fn)
+        server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False))(
+            remover_conexao)
     server.resource("dominio://guia", name="guia", mime_type="text/markdown")(guia_resource)
     _mcp_server = server
     return server
+
+
+def ferramentas_de_conexao() -> bool:
+    """As ferramentas de conexão (`nova_conexao`, `usar_conexao`...) ficam de fora quando o app que
+    abriu o servidor cuida das conexões na própria tela (`DOMINIO_MCP_CONEXOES=0`)."""
+    return os.getenv("DOMINIO_MCP_CONEXOES", "1").strip().lower() not in ("0", "false", "nao", "não")
 
 
 def __getattr__(name: str):

@@ -82,6 +82,7 @@ def test_carregador_proprio_tem_precedencia(tmp_path: Path, monkeypatch: pytest.
 
 
 @pytest.mark.parametrize("var,app,servico", [
+    ("DOMINIO_DASH_CONNECTION", "Mirante", "mirante"),
     ("DOMINIO_DASH_CONNECTION", "DominioDashboards", "dominio-dashboards"),
     ("BUSCAI_CONNECTION", "BuscAI", "buscai"),
 ])
@@ -136,3 +137,32 @@ def test_script_de_usuario_cita_o_app(monkeypatch: pytest.MonkeyPatch):
     assert "GRANT SELECT ON bethadba.efsaidas TO LEITOR;" in s and "foempregados" not in s
     runtime.resetar_configuracao()
     assert "dominio-mcp" in acesso.script_usuario_leitura("LEITOR", [])
+
+
+def test_dash_prefere_a_pasta_do_mirante(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cofre):
+    """Com as duas pastas (Mirante e a antiga DominioDashboards), vale a do Mirante."""
+    _settings(tmp_path / "DominioDashboards", [{"id": "k1", "tipo": "string", "conn_str": "DSN=Antigo"}])
+    _settings(tmp_path / "Mirante", [{"id": "k1", "tipo": "string", "conn_str": "DSN=Novo"}])
+    monkeypatch.setenv("DOMINIO_DASH_CONNECTION", "k1")
+    monkeypatch.delenv("DOMINIO_CONN_STR", raising=False)
+    cfg = runtime.inicializar_ambiente()
+    import os
+
+    assert cfg.app_nome == "Mirante" and os.environ["DOMINIO_CONN_STR"] == "DSN=Novo"
+
+
+def test_app_pode_desligar_ferramentas_de_conexao(monkeypatch: pytest.MonkeyPatch):
+    import dominio_mcp
+
+    assert dominio_mcp.ferramentas_de_conexao() is True
+    monkeypatch.setenv("DOMINIO_MCP_CONEXOES", "0")
+    assert dominio_mcp.ferramentas_de_conexao() is False
+
+
+def test_script_cita_o_mirante(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(acesso, "_todas", lambda: {"efsaidas", "geempre"})
+    runtime.configurar("Mirante", carregar_env=False, aplicar_conexao=False)
+    try:
+        assert acesso.script_usuario_leitura("LEITOR", []).startswith("-- Usuário só de leitura para o Mirante")
+    finally:
+        runtime.resetar_configuracao()

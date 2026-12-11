@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 (dez/2026): pacote do Mirante
+
+- O Mirante (antigo Domínio Dashboards) passa a usar este pacote em vez de uma cópia própria.
+- Conexões ODBC com `prefetch` ligado e `arraysize = 500` (menos idas e voltas em resultados grandes).
+- Erro de conexão (SQLSTATE classe 08) descarta a conexão do pool em vez de devolvê-la quebrada.
+- `DOMINIO_DASH_CONNECTION` procura primeiro a pasta e o Cofre do Mirante (`%APPDATA%\Mirante`,
+  serviço `mirante`) e só depois os do Domínio Dashboards.
+- `DOMINIO_MCP_CONEXOES=0` tira as ferramentas de conexão do servidor (para apps que cuidam das
+  conexões na própria tela) e a menção a elas nas instruções.
+- Script de usuário só de leitura cita o Mirante quando configurado com `app_nome="Mirante"`.
+
 ## 0.3.0 (dez/2026): nova conexão pelo chat
 
 - Ferramentas `listar_conexoes`, `nova_conexao`, `usar_conexao` e `remover_conexao` (`conexoes.py`).

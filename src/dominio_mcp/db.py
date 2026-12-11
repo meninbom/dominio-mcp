@@ -133,6 +133,10 @@ def _connect() -> pyodbc.Connection:
         cur.execute(f"SET TEMPORARY OPTION request_timeout = {QUERY_TIMEOUT}")
     except pyodbc.Error:
         pass
+    try:  # leitura em blocos pelo driver (menos idas e voltas em resultados grandes)
+        cur.execute("SET TEMPORARY OPTION prefetch = 'On'")
+    except pyodbc.Error:
+        pass
     cur.close()
     return conn
 
@@ -177,6 +181,7 @@ def cursor() -> Iterator[pyodbc.Cursor]:
                 if conn is None:
                     conn = _connect()
                 cur = conn.cursor()
+                cur.arraysize = 500
                 break
             except pyodbc.Error:
                 _close_quietly(conn)
@@ -188,6 +193,11 @@ def cursor() -> Iterator[pyodbc.Cursor]:
         except pyodbc.OperationalError:
             # conexão caiu (ex.: Domínio reiniciou o banco) -> descarta e reconecta na próxima
             broken = True
+            raise
+        except pyodbc.Error as exc:
+            # SQLSTATE classe 08 (erro de conexão): não devolve a conexão quebrada ao pool
+            if str(exc.args[0] if exc.args else "").startswith("08"):
+                broken = True
             raise
     finally:
         if cur is not None:

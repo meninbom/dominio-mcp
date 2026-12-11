@@ -1,6 +1,6 @@
 [project]
 name = "dominio-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "Servidor MCP somente leitura para o banco da Domínio (SQL Anywhere) via ODBC"
 readme = "README.md"
 authors = [

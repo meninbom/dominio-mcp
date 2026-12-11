@@ -156,7 +156,7 @@ Não é preciso editar o `.env` para conectar em outro banco. Peça ao agente, p
 
 `listar_conexoes`, `usar_conexao` e `remover_conexao` completam o ciclo. Sem interface gráfica (ex.: servidor
 remoto), o perfil é salvo sem senha e o agente orienta rodar `dominio-mcp conexao-senha <id>` no terminal.
-Quando um app (Domínio Dashboards ou BuscAI) abre o servidor, os perfis vão para a pasta e o Cofre do app.
+Quando um app (Mirante ou BuscAI) abre o servidor, os perfis vão para a pasta e o Cofre do app.
 
 ## 6. Descobrindo os dados de conexão da sua máquina
 
@@ -342,7 +342,7 @@ dominio-mcp/
 Dependências: [`mcp`](https://github.com/modelcontextprotocol/python-sdk) 2.x (classe `MCPServer`),
 [`pyodbc`](https://github.com/mkleehammer/pyodbc), [`python-dotenv`](https://github.com/theskumar/python-dotenv).
 
-### Uso como pacote comum (Domínio Dashboards e BuscAI)
+### Uso como pacote comum (Mirante e BuscAI)
 
 Este repositório é a **fonte única** da camada de dados dos apps. Eles não copiam mais `src/dominio_mcp/`:
 dependem do pacote por tag.
@@ -374,9 +374,11 @@ dominio_mcp.configurar(
 | `carregador_conexao` | nenhum | Função `(id) -> {DOMINIO_*: valor}` para o app resolver o perfil por conta própria. |
 
 O servidor MCP que os CLIs de IA abrem (`python -m dominio_mcp`) recebe só a variável da conexão. Por
-compatibilidade, `DOMINIO_DASH_CONNECTION` e `BUSCAI_CONNECTION` continuam reconhecidas: o pacote acha a
-pasta e o serviço do Cofre de cada app sozinho. Para outro app, use `DOMINIO_APP_NAME`,
-`DOMINIO_CONNECTION_ENV` e `DOMINIO_KEYRING_SERVICE`.
+compatibilidade, `DOMINIO_DASH_CONNECTION` (Mirante; antes Domínio Dashboards) e `BUSCAI_CONNECTION`
+continuam reconhecidas: o pacote acha a pasta e o serviço do Cofre de cada app sozinho. Para outro app,
+use `DOMINIO_APP_NAME`, `DOMINIO_DATA_DIR`, `DOMINIO_CONNECTION_ENV` e `DOMINIO_KEYRING_SERVICE`.
+Um app que cuida das conexões na própria tela passa `DOMINIO_MCP_CONEXOES=0` para o servidor não
+oferecer `nova_conexao`, `usar_conexao` e `remover_conexao` aos agentes.
 
 Testes: `uv sync --group dev` e `uv run pytest -q`.
 

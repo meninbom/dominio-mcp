@@ -74,11 +74,21 @@ _config = Config()
 
 # Variáveis que os apps já passam ao abrir o servidor MCP (CLIs de IA): continuam valendo sem
 # precisar de DOMINIO_APP_NAME/DOMINIO_CONNECTION_ENV/DOMINIO_KEYRING_SERVICE.
-#   variável da conexão -> (nome do app = pasta em %APPDATA%, serviço do Cofre)
-APPS_CONHECIDOS: dict[str, tuple[str, str]] = {
-    "DOMINIO_DASH_CONNECTION": ("DominioDashboards", "dominio-dashboards"),
-    "BUSCAI_CONNECTION": ("BuscAI", "buscai"),
+#   variável da conexão -> [(nome do app = pasta em %APPDATA%, serviço do Cofre), ...]
+# Com mais de um candidato, vale o primeiro cuja pasta existe (o Domínio Dashboards virou Mirante
+# na 0.9 e renomeia a pasta na primeira abertura).
+APPS_CONHECIDOS: dict[str, list[tuple[str, str]]] = {
+    "DOMINIO_DASH_CONNECTION": [("Mirante", "mirante"), ("DominioDashboards", "dominio-dashboards")],
+    "BUSCAI_CONNECTION": [("BuscAI", "buscai")],
 }
+
+
+def _app_conhecido(var: str) -> tuple[str, str]:
+    candidatos = APPS_CONHECIDOS[var]
+    for app, cofre in candidatos:
+        if pasta_dados_padrao(app).is_dir():
+            return app, cofre
+    return candidatos[0]
 
 
 def _config_from_env() -> Config:
@@ -89,8 +99,9 @@ def _config_from_env() -> Config:
     raw_vault = (os.getenv("DOMINIO_KEYRING_SERVICE") or "").strip()
 
     if not raw_env_conn:
-        for var, (app, cofre) in APPS_CONHECIDOS.items():
+        for var in APPS_CONHECIDOS:
             if (os.getenv(var) or "env").strip() != "env":
+                app, cofre = _app_conhecido(var)
                 raw_env_conn = var
                 raw_app = raw_app or app
                 raw_vault = raw_vault or cofre

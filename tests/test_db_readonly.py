@@ -120,3 +120,52 @@ def test_connection_string_variacoes():
 
     with pytest.raises(RuntimeError, match="Credenciais não configuradas"):
         db.connection_string({})
+
+
+def test_pool_configura_opcoes_sessao_arraysize_e_descarta_conexao_quebrada(fake_odbc):
+    import pyodbc
+
+    mode = {"action": "ok"}
+
+    def handler(_sql, _params):
+        if mode["action"] == "syntax":
+            raise pyodbc.Error("42000", "syntax error")
+        if mode["action"] == "drop":
+            raise pyodbc.Error("08S01", "communication link failure")
+        return ["ok"], [(1,)]
+
+    state = fake_odbc(handler)
+
+    with db.cursor() as cur:
+        assert cur.arraysize == 500
+        cur.execute("SELECT 1")
+        assert cur.fetchone() == (1,)
+
+    conn = state["connections"][0]
+    init_sqls = [sql for sql, _ in conn.cursors[0].executed]
+    assert any("isolation_level = 0" in s for s in init_sqls)
+    assert any("request_timeout" in s for s in init_sqls)
+    assert any("prefetch = 'On'" in s for s in init_sqls)
+    assert not conn.closed
+
+    # Erro de sintaxe (42000) mantém a mesma conexão saudável no pool
+    mode["action"] = "syntax"
+    with pytest.raises(pyodbc.Error):
+        with db.cursor() as cur:
+            cur.execute("SELECT 1")
+    assert not conn.closed
+    assert len(state["connections"]) == 1
+
+    # Erro classe 08 (queda de conexão) descarta a conexão do pool
+    mode["action"] = "drop"
+    with pytest.raises(pyodbc.Error):
+        with db.cursor() as cur:
+            cur.execute("SELECT 1")
+    assert conn.closed
+
+    # Próxima consulta abre conexão nova automaticamente
+    mode["action"] = "ok"
+    with db.cursor() as cur:
+        cur.execute("SELECT 1")
+        assert cur.fetchone() == (1,)
+    assert len(state["connections"]) == 2

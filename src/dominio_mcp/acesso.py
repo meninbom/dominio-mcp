@@ -130,14 +130,14 @@ def permissoes() -> dict[str, Any]:
             "somente_leitura": not perigosas and n_escrita == 0}
 
 
-_ROTULOS = {"DominioDashboards": "o Domínio Dashboards", "BuscAI": "o BuscAI"}
+_ROTULOS = {"Mirante": "o Mirante", "DominioDashboards": "o Domínio Dashboards", "BuscAI": "o BuscAI"}
 
 
 def _rotulo_app() -> str:
     from . import runtime
 
     nome = runtime.configuracao().app_nome
-    return _ROTULOS.get(nome, "o acesso à Domínio por IA (dominio-mcp, Domínio Dashboards, BuscAI)")
+    return _ROTULOS.get(nome, "o acesso à Domínio por IA (dominio-mcp, Mirante, BuscAI)")
 
 
 def script_usuario_leitura(usuario: str, areas: list[str]) -> str:
